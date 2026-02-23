@@ -28,6 +28,8 @@ Compute next state using torch operations only. Treat out-of-bounds as dead.
   - `gpu` → use GPU if available; otherwise fall back to CPU with a user-visible notice
   - `auto` → prefer GPU if available, else CPU
 
+The exact environment variable name is defined in `quickstart.md` to keep one canonical reference.
+
 **Rationale**:
 - Matches the requirement “chosen by environment at app start”.
 - Provides predictable behavior and keeps UX simple.

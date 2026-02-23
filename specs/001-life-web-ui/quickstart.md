@@ -14,7 +14,7 @@ High-level steps (implementation will define exact commands):
 1. Create/activate an isolated Python environment using `uv`.
 2. Install dependencies from `pyproject.toml` lock.
 3. Select compute mode via environment variable at startup:
-   - `cpu` / `gpu` / `auto`
+   - `GAME_LIFE_COMPUTE=cpu|gpu|auto` (default: `auto`)
 4. Start the FastAPI server.
 5. Open the root page in a browser.
 

@@ -43,11 +43,9 @@ Transitions to `Paused`.
 
 ### `POST /api/step`
 
-Applies exactly one simulation step (generation +1). If currently `Running`, the server MAY either:
-- reject the request, or
-- auto-pause then step
+Applies exactly one simulation step (generation +1).
 
-Pick one and keep it consistent across UI and tests (default recommendation: auto-pause then step).
+**Rule**: If currently `Running`, the server MUST auto-pause then step (and return the updated state).
 
 ### `POST /api/speed`
 
@@ -66,7 +64,8 @@ Rules:
 Applies a named preset.
 
 Rules:
-- Only allowed when paused (or auto-pause first, if we choose to support it).
+- Only allowed when paused. If the simulation is `Running`, the server MUST reject the request with
+  a user-visible message (UI can instruct the user to pause first).
 - If preset does not fit current W×H: reject, keep state unchanged, return a user-visible message
   (spec FR-018; acceptance scenario in User Story 1).
 
