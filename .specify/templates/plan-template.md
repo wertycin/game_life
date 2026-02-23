@@ -64,8 +64,6 @@ src/
 └── lib/
 
 tests/
-├── contract/
-├── integration/
 └── unit/
 
 # [REMOVE IF UNUSED] Option 2: Web application (when "frontend" + "backend" detected)

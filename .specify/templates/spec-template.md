@@ -20,6 +20,9 @@
   - Demonstrated to users independently
 -->
 
+**Testing constraint (from constitution)**: All acceptance scenarios MUST be verifiable via **unit tests**
+using `pytest` (no integration/e2e/contract/UI tests; no real network/DB required for verification).
+
 ### User Story 1 - [Brief Title] (Priority: P1)
 
 [Describe this user journey in plain language]

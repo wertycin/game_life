@@ -1,50 +1,90 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+Sync Impact Report
+- Version change: TEMPLATE → 1.0.0
+- Modified principles: placeholder principles → defined (Clean Code, Simple UX/UI, Minimal deps, PyTorch CPU/GPU, Unit tests only)
+- Added sections:
+  - Additional Constraints (PyTorch CPU/GPU parity, dependency policy)
+  - Development Workflow & Quality Gates
+- Removed sections: none (template placeholders filled)
+- Templates requiring updates:
+  - ✅ updated: .specify/templates/plan-template.md
+  - ✅ updated: .specify/templates/spec-template.md
+  - ✅ updated: .specify/templates/tasks-template.md
+  - ⚠ pending: README / runtime docs (not found in repo at time of amendment)
+  - N/A: .specify/templates/commands/*.md (directory not present)
+- Deferred TODOs: none
+-->
+
+# game_life Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Clean Code (Чистый код)
+- Code MUST be readable and maintainable without “tribal knowledge”.
+- Names MUST be explicit; functions/classes MUST have a single clear responsibility.
+- Complexity MUST be paid down promptly: refactors are part of delivery, not a “later” task.
+- “Magic” behavior is forbidden: implicit global state, hidden side effects, and unclear control flow
+  MUST be avoided.
+- Public APIs MUST be small and stable; internal details MUST stay internal.
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+### II. Simple UX & UI (Простой UX и UI)
+- UX MUST optimize for clarity, predictable behavior, and low cognitive load.
+- UI MUST be minimal, consistent, and forgiving: clear defaults, obvious affordances, helpful errors.
+- Every user-facing flow MUST have a “happy path” that is short and easy to explain.
+- If a design choice increases complexity, it MUST be justified by a concrete user scenario.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+### III. Minimal Dependencies (Минимум зависимостей)
+- The standard library MUST be preferred whenever feasible.
+- New runtime dependencies MUST be added only when they materially reduce complexity or enable
+  required functionality; the PR/spec MUST include justification.
+- Dependencies MUST be kept up-to-date and minimized: avoid “framework gravity”.
+- Optional tooling dependencies (dev-only) are allowed, but MUST not bloat runtime requirements.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+### IV. PyTorch + Device Parity (CPU/GPU)
+- The project MUST use PyTorch (`torch`) as the ML/compute foundation.
+- The codebase MUST support running on both CPU and GPU:
+  - Device selection MUST be explicit (`torch.device`) and not hard-coded.
+  - GPU usage MUST be optional and guarded (e.g. via `torch.cuda.is_available()`).
+  - Model load/save MUST work across devices (use `map_location` where relevant).
+- Performance optimizations MUST NOT break correctness or CPU-only execution.
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+### V. Unit Tests Only (pytest)
+- The project MUST use `pytest` for testing.
+- Only unit tests are allowed:
+  - No integration tests, end-to-end tests, contract tests, UI tests, or networked tests.
+  - Unit tests MUST be deterministic and fast.
+- Device-related logic MUST be unit-tested:
+  - CPU tests MUST always run.
+  - GPU tests MAY exist but MUST be skipped automatically when GPU is unavailable.
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+## Additional Constraints
+- **Python**: the project targets modern Python (pin exact version in `pyproject.toml` when known).
+- **Dependency policy**:
+  - Runtime dependencies MUST be minimal; prefer “one strong dependency” (PyTorch) over many.
+  - If a dependency is only for developer experience, it MUST be a dev dependency.
+- **Portability**:
+  - Features MUST not assume CUDA is present.
+  - Default behavior MUST work on CPU without special configuration.
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
-
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
-
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+## Development Workflow & Quality Gates
+- Every change MUST include appropriate unit tests (or a written justification why a test is not
+  applicable).
+- PR/review MUST verify:
+  - Clean Code principle (readability, naming, cohesion).
+  - Minimal Dependencies principle (no unjustified deps).
+  - CPU/GPU parity is preserved (no CUDA-only code paths by default).
+  - `pytest` passes on CPU.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
+- This constitution supersedes other conventions and templates.
+- Amendments MUST be made via PR that updates:
+  - `.specify/memory/constitution.md` (this file)
+  - any impacted `.specify/templates/*` artifacts
+- Versioning follows SemVer:
+  - MAJOR: incompatible principle/governance changes
+  - MINOR: new principle/section or materially expanded constraints
+  - PATCH: clarifications/wording without semantic change
+- Compliance is enforced in review: every PR description SHOULD state how it complies with each
+  Core Principle (or why an exception is required).
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
-
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Version**: 1.0.0 | **Ratified**: 2026-02-23 | **Last Amended**: 2026-02-23
