@@ -9,31 +9,78 @@ Run the app locally (developer workflow) and in a container.
 
 ## Local Run (uv)
 
-High-level steps (implementation will define exact commands):
+### Install deps
 
-1. Create/activate an isolated Python environment using `uv`.
-2. Install dependencies from `pyproject.toml` lock.
-3. Select compute mode via environment variable at startup:
-   - `GAME_LIFE_COMPUTE=cpu|gpu|auto` (default: `auto`)
-4. Start the FastAPI server.
-5. Open the root page in a browser.
+```bash
+uv venv
+source .venv/bin/activate
+uv pip install -e ".[dev]"
+```
+
+### Run the server
+
+Select compute mode at startup (default: `auto`):
+
+```bash
+export GAME_LIFE_COMPUTE=auto   # cpu | gpu | auto
+uvicorn src.api.app:app --reload --host 0.0.0.0 --port 8000
+```
+
+Then open `http://localhost:8000/`.
+
+### Manual smoke steps (zoom/pan/resize)
+
+1. **Preset**: choose `glider` → click “Apply preset” → generation resets to 0 and pattern appears.
+2. **Run/Pause**: click “Play” for a few seconds → generation increases; click “Pause” → generation stops.
+3. **Speed**: move “Speed” slider to a higher value → steps visibly speed up (within ~1s).
+4. **Zoom**: move “Zoom” slider down to ~0.25× and up to ~8× → cells scale accordingly.
+5. **Pan**: drag the canvas → view pans smoothly (field moves with drag).
+6. **Resize**: set `W`/`H` to smaller values → click “Apply size” → field resizes; out-of-bounds cells are cropped.
+7. **Resize while Running**: click “Play”, then apply a new size → simulation auto-pauses and resize applies.
+8. **Edit (Paused only)**: while Paused, set “Draw mode” to `toggle` → click/drag on the canvas → cells change.
+9. **Edit while Running**: click “Play” → drawing controls are disabled; if you try to apply a preset it is rejected
+   with a clear message.
+
+### Run unit tests (unit-only)
+
+```bash
+pytest
+```
 
 ## Container Run (Docker)
 
-High-level requirements for the Docker workflow:
+### Build
 
-- Image is minimal and starts the FastAPI server.
-- Compute mode is configured via environment variable.
-- CPU mode MUST work out of the box.
-- GPU mode is optional and requires a GPU-capable runtime; if GPU is requested but unavailable,
-  the app falls back to CPU and surfaces a notice in the UI.
+```bash
+docker build -t game-life .
+```
 
-## Minimal Dockerfile (planned characteristics)
+### Run (CPU default path)
 
-The Dockerfile to be implemented later should:
+```bash
+docker run --rm -p 8000:8000 -e GAME_LIFE_COMPUTE=cpu game-life
+```
+
+Open `http://localhost:8000/`.
+
+### Run (auto / GPU requested)
+
+```bash
+docker run --rm -p 8000:8000 -e GAME_LIFE_COMPUTE=auto game-life
+docker run --rm -p 8000:8000 -e GAME_LIFE_COMPUTE=gpu game-life
+```
+
+Notes:
+- If `gpu` is requested but unavailable, the backend falls back to CPU and exposes a notice in `/api/state`
+  (shown in the UI).
+- A GPU-capable container runtime is required to actually use CUDA.
+
+## Dockerfile notes
+
+The current `Dockerfile`:
 
 - Use a slim Python base image.
-- Install dependencies using `uv` with a locked dependency set.
+- Installs dependencies using `uv`.
 - Copy only the necessary source files and the single HTML asset.
 - Expose a single HTTP port.
 - Define a simple entrypoint/command to run the FastAPI application.
@@ -41,8 +88,5 @@ The Dockerfile to be implemented later should:
 
 ## Tests (unit-only)
 
-High-level test commands (implementation will define exact commands):
-
-- Run unit tests via `pytest`.
 - CPU tests always run.
 - GPU-dependent unit tests, if any, auto-skip when GPU is unavailable.

@@ -1,0 +1,20 @@
+[project]
+name = "game-life"
+version = "0.1.0"
+description = "Single-page Web Game of Life (FastAPI + torch)"
+requires-python = ">=3.12"
+readme = "specs/001-life-web-ui/spec.md"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.23",
+  "torch",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit"]
+addopts = "-q"

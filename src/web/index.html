@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Game of Life</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #0b0f16;
+        --panel: rgba(255, 255, 255, 0.06);
+        --fg: rgba(255, 255, 255, 0.92);
+        --muted: rgba(255, 255, 255, 0.6);
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial,
+          "Apple Color Emoji", "Segoe UI Emoji";
+      }
+      .wrap {
+        display: grid;
+        grid-template-rows: auto 1fr;
+        height: 100%;
+      }
+      header {
+        padding: 12px 14px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      main {
+        padding: 14px;
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 12px;
+        padding: 12px;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 320px 1fr;
+        gap: 12px;
+        height: calc(100vh - 72px);
+      }
+      .controls {
+        display: grid;
+        gap: 12px;
+      }
+      .row {
+        display: grid;
+        gap: 8px;
+      }
+      .row.inline {
+        grid-template-columns: 1fr 1fr;
+        align-items: center;
+      }
+      label {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      input[type="range"] {
+        width: 100%;
+      }
+      input,
+      select,
+      button {
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.06);
+        color: var(--fg);
+        padding: 10px 10px;
+        font-size: 14px;
+        outline: none;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:disabled,
+      input:disabled,
+      select:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .btns {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 8px;
+      }
+      .kv {
+        display: grid;
+        gap: 6px;
+        font-size: 13px;
+      }
+      .kv div {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .kv div span:first-child {
+        color: var(--muted);
+      }
+      .notice {
+        font-size: 13px;
+        color: rgba(255, 255, 255, 0.86);
+      }
+      .notice.bad {
+        color: rgba(255, 155, 155, 0.95);
+      }
+      .stage {
+        display: grid;
+        grid-template-rows: auto 1fr;
+        gap: 10px;
+      }
+      .canvas-wrap {
+        position: relative;
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.03);
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div>Game of Life</div>
+        <div class="muted" style="font-size: 12px">Backend-driven state • torch compute</div>
+      </header>
+      <main>
+        <div class="layout">
+          <div class="controls">
+            <div class="panel">
+              <div class="btns">
+                <button id="playBtn" type="button">Play</button>
+                <button id="pauseBtn" type="button">Pause</button>
+                <button id="stepBtn" type="button">Step</button>
+              </div>
+
+              <div style="height: 10px"></div>
+
+              <div class="row">
+                <label for="speed">Speed (steps/sec)</label>
+                <input id="speed" type="range" min="1" max="60" step="1" value="10" />
+                <div class="muted" style="font-size: 12px">Current: <span id="speedVal">10</span></div>
+              </div>
+
+              <div style="height: 10px"></div>
+
+              <div class="row">
+                <label for="preset">Preset</label>
+                <select id="preset">
+                  <option value="empty">empty</option>
+                  <option value="glider">glider</option>
+                  <option value="pulsar">pulsar</option>
+                  <option value="gosper_glider_gun">gosper_glider_gun</option>
+                </select>
+                <button id="applyPresetBtn" type="button">Apply preset</button>
+              </div>
+
+              <div style="height: 10px"></div>
+
+              <div class="row">
+                <label for="drawMode">Draw mode</label>
+                <select id="drawMode">
+                  <option value="pan">pan (drag to move)</option>
+                  <option value="toggle" selected>toggle</option>
+                  <option value="add">add</option>
+                  <option value="remove">remove</option>
+                </select>
+                <div class="muted" style="font-size: 12px">Edits work only while Paused.</div>
+              </div>
+
+              <div style="height: 10px"></div>
+
+              <div class="row">
+                <label for="zoom">Zoom</label>
+                <input id="zoom" type="range" min="0.25" max="8" step="0.01" value="1" />
+                <div class="muted" style="font-size: 12px">Current: <span id="zoomVal">1.00×</span></div>
+              </div>
+
+              <div style="height: 10px"></div>
+
+              <div class="row">
+                <label>Field size (W × H)</label>
+                <div class="row inline">
+                  <input id="wIn" type="number" min="1" step="1" placeholder="W" />
+                  <input id="hIn" type="number" min="1" step="1" placeholder="H" />
+                </div>
+                <button id="applySizeBtn" type="button">Apply size</button>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="kv">
+                <div><span>Status</span><span id="status">—</span></div>
+                <div><span>Generation</span><span id="generation">—</span></div>
+                <div><span>Field</span><span id="field">—</span></div>
+                <div><span>Compute</span><span id="compute">—</span></div>
+              </div>
+              <div style="height: 10px"></div>
+              <div id="notice" class="notice muted">—</div>
+              <div id="actionError" class="notice bad" style="margin-top: 8px; display: none"></div>
+            </div>
+          </div>
+
+          <div class="stage">
+            <div class="panel muted" style="font-size: 12px">
+              Tip: while Running, the UI drives stepping via HTTP at the chosen speed (1–60 sps).
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="canvas"></canvas>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+    <script>
+      const $ = (id) => document.getElementById(id);
+
+      const els = {
+        playBtn: $("playBtn"),
+        pauseBtn: $("pauseBtn"),
+        stepBtn: $("stepBtn"),
+        speed: $("speed"),
+        speedVal: $("speedVal"),
+        preset: $("preset"),
+        applyPresetBtn: $("applyPresetBtn"),
+        zoom: $("zoom"),
+        zoomVal: $("zoomVal"),
+        drawMode: $("drawMode"),
+        wIn: $("wIn"),
+        hIn: $("hIn"),
+        applySizeBtn: $("applySizeBtn"),
+        status: $("status"),
+        generation: $("generation"),
+        field: $("field"),
+        compute: $("compute"),
+        notice: $("notice"),
+        actionError: $("actionError"),
+        canvas: $("canvas"),
+      };
+
+      let state = null;
+      let stepTimer = null;
+      let zoom = 1;
+      let panX = 0;
+      let panY = 0;
+      let isPanning = false;
+      let panStartX = 0;
+      let panStartY = 0;
+      let isDrawing = false;
+      let lastDrawKey = null;
+
+      function setActionError(message) {
+        if (!message) {
+          els.actionError.style.display = "none";
+          els.actionError.textContent = "";
+          return;
+        }
+        els.actionError.style.display = "block";
+        els.actionError.textContent = message;
+      }
+
+      async function apiPost(path, body) {
+        const res = await fetch(path, {
+          method: "POST",
+          headers: body ? { "Content-Type": "application/json" } : undefined,
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        return await res.json();
+      }
+
+      async function apiGet(path) {
+        const res = await fetch(path);
+        return await res.json();
+      }
+
+      function updateUI() {
+        if (!state) return;
+
+        els.status.textContent = state.status;
+        els.generation.textContent = String(state.generation);
+        els.field.textContent = `${state.grid.w} × ${state.grid.h}`;
+        els.compute.textContent = state.compute_mode_effective;
+        els.notice.textContent = state.notice || "—";
+        els.notice.classList.toggle("muted", !state.notice);
+        els.speed.value = String(state.speed_sps);
+        els.speedVal.textContent = String(state.speed_sps);
+        els.wIn.value = String(state.grid.w);
+        els.hIn.value = String(state.grid.h);
+
+        const isRunning = state.status === "Running";
+        els.playBtn.disabled = isRunning;
+        els.pauseBtn.disabled = !isRunning;
+        els.stepBtn.disabled = false;
+        els.applyPresetBtn.disabled = isRunning;
+        els.applySizeBtn.disabled = false;
+        els.drawMode.disabled = isRunning;
+
+        renderGrid();
+      }
+
+      function resizeCanvas() {
+        const rect = els.canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const w = Math.max(1, Math.floor(rect.width * dpr));
+        const h = Math.max(1, Math.floor(rect.height * dpr));
+        if (els.canvas.width !== w || els.canvas.height !== h) {
+          els.canvas.width = w;
+          els.canvas.height = h;
+        }
+      }
+
+      function getRenderParams() {
+        if (!state) return;
+        resizeCanvas();
+
+        const W = state.grid.w;
+        const H = state.grid.h;
+
+        const pad = 10 * (window.devicePixelRatio || 1);
+        const usableW = Math.max(1, els.canvas.width - pad * 2);
+        const usableH = Math.max(1, els.canvas.height - pad * 2);
+        const base = Math.max(1, Math.min(usableW / W, usableH / H));
+        const cell = base * zoom;
+
+        const gridW = cell * W;
+        const gridH = cell * H;
+        const ox = (els.canvas.width - gridW) / 2 + panX;
+        const oy = (els.canvas.height - gridH) / 2 + panY;
+        return { W, H, cell, ox, oy, gridW, gridH };
+      }
+
+      function renderGrid() {
+        if (!state) return;
+        const params = getRenderParams();
+        if (!params) return;
+        const { cell, ox, oy, gridW, gridH } = params;
+
+        const ctx = els.canvas.getContext("2d");
+        ctx.clearRect(0, 0, els.canvas.width, els.canvas.height);
+
+        ctx.fillStyle = "rgba(255,255,255,0.06)";
+        ctx.fillRect(Math.floor(ox), Math.floor(oy), Math.ceil(gridW), Math.ceil(gridH));
+
+        ctx.fillStyle = "rgba(120,220,255,0.95)";
+        for (const [x, y] of state.grid.cells) {
+          ctx.fillRect(ox + x * cell, oy + y * cell, cell, cell);
+        }
+      }
+
+      async function refreshState() {
+        try {
+          const data = await apiGet("/api/state");
+          if (data.ok) {
+            state = data.state;
+            updateUI();
+          }
+        } catch (e) {
+          setActionError(String(e));
+        }
+      }
+
+      function stopSteppingLoop() {
+        if (stepTimer) {
+          clearTimeout(stepTimer);
+          stepTimer = null;
+        }
+      }
+
+      async function steppingLoop() {
+        stopSteppingLoop();
+        if (!state || state.status !== "Running") return;
+
+        try {
+          const data = await apiPost("/api/step");
+          if (!data.ok) {
+            setActionError(data.error?.message || "Action failed");
+            state = data.state || state;
+            updateUI();
+            return;
+          }
+          setActionError(null);
+          state = data.state;
+          updateUI();
+        } catch (e) {
+          setActionError(String(e));
+          return;
+        }
+
+        const intervalMs = Math.max(16, Math.floor(1000 / Math.max(1, state.speed_sps)));
+        stepTimer = setTimeout(steppingLoop, intervalMs);
+      }
+
+      els.playBtn.addEventListener("click", async () => {
+        const data = await apiPost("/api/play");
+        if (!data.ok) {
+          setActionError(data.error?.message || "Play failed");
+          state = data.state || state;
+          updateUI();
+          return;
+        }
+        setActionError(null);
+        state = data.state;
+        updateUI();
+        steppingLoop();
+      });
+
+      els.pauseBtn.addEventListener("click", async () => {
+        stopSteppingLoop();
+        const data = await apiPost("/api/pause");
+        if (!data.ok) {
+          setActionError(data.error?.message || "Pause failed");
+          state = data.state || state;
+          updateUI();
+          return;
+        }
+        setActionError(null);
+        state = data.state;
+        updateUI();
+      });
+
+      els.stepBtn.addEventListener("click", async () => {
+        stopSteppingLoop();
+        const data = await apiPost("/api/step");
+        if (!data.ok) {
+          setActionError(data.error?.message || "Step failed");
+          state = data.state || state;
+          updateUI();
+          return;
+        }
+        setActionError(null);
+        state = data.state;
+        updateUI();
+      });
+
+      let speedDebounce = null;
+      els.speed.addEventListener("input", () => {
+        els.speedVal.textContent = String(els.speed.value);
+        if (speedDebounce) clearTimeout(speedDebounce);
+        speedDebounce = setTimeout(async () => {
+          const data = await apiPost("/api/speed", { speed_sps: Number(els.speed.value) });
+          if (!data.ok) {
+            setActionError(data.error?.message || "Speed update failed");
+            state = data.state || state;
+            updateUI();
+            return;
+          }
+          setActionError(null);
+          state = data.state;
+          updateUI();
+        }, 150);
+      });
+
+      els.applyPresetBtn.addEventListener("click", async () => {
+        stopSteppingLoop();
+        const data = await apiPost("/api/preset", { name: els.preset.value });
+        if (!data.ok) {
+          setActionError(data.error?.message || "Preset apply failed");
+          state = data.state || state;
+          updateUI();
+          return;
+        }
+        setActionError(null);
+        state = data.state;
+        updateUI();
+      });
+
+      els.zoom.addEventListener("input", () => {
+        const z = Number(els.zoom.value);
+        zoom = Math.min(8, Math.max(0.25, z));
+        els.zoomVal.textContent = `${zoom.toFixed(2)}×`;
+        renderGrid();
+      });
+
+      els.applySizeBtn.addEventListener("click", async () => {
+        stopSteppingLoop();
+        const w = Number(els.wIn.value);
+        const h = Number(els.hIn.value);
+        const data = await apiPost("/api/resize", { w, h });
+        if (!data.ok) {
+          setActionError(data.error?.message || "Resize failed");
+          state = data.state || state;
+          updateUI();
+          return;
+        }
+        setActionError(null);
+        state = data.state;
+        updateUI();
+      });
+
+      function screenToCell(e) {
+        if (!state) return null;
+        const params = getRenderParams();
+        if (!params) return null;
+
+        const rect = els.canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const x = (e.clientX - rect.left) * dpr;
+        const y = (e.clientY - rect.top) * dpr;
+
+        const cx = Math.floor((x - params.ox) / params.cell);
+        const cy = Math.floor((y - params.oy) / params.cell);
+        if (cx < 0 || cy < 0 || cx >= params.W || cy >= params.H) return null;
+        return { x: cx, y: cy };
+      }
+
+      async function applyCellEdit(op, x, y) {
+        const data = await apiPost("/api/cell", { op, x, y });
+        if (!data.ok) {
+          setActionError(data.error?.message || "Edit failed");
+          state = data.state || state;
+          updateUI();
+          return false;
+        }
+        setActionError(null);
+        state = data.state;
+        updateUI();
+        return true;
+      }
+
+      function currentEditOp() {
+        const mode = els.drawMode.value;
+        if (mode === "toggle") return "toggle";
+        if (mode === "add") return "set_alive";
+        if (mode === "remove") return "set_dead";
+        return null;
+      }
+
+      els.canvas.addEventListener("pointerdown", async (e) => {
+        els.canvas.setPointerCapture(e.pointerId);
+
+        const isRunning = state?.status === "Running";
+        const op = currentEditOp();
+        const isLeft = e.button === 0;
+
+        if (!isRunning && isLeft && op) {
+          const cell = screenToCell(e);
+          if (!cell) return;
+          isDrawing = true;
+          lastDrawKey = null;
+          const key = `${cell.x},${cell.y}`;
+          lastDrawKey = key;
+          await applyCellEdit(op, cell.x, cell.y);
+          return;
+        }
+
+        isPanning = true;
+        panStartX = e.clientX;
+        panStartY = e.clientY;
+      });
+
+      els.canvas.addEventListener("pointermove", async (e) => {
+        if (isDrawing) {
+          const op = currentEditOp();
+          if (!op) return;
+          const cell = screenToCell(e);
+          if (!cell) return;
+          const key = `${cell.x},${cell.y}`;
+          if (key === lastDrawKey) return;
+          lastDrawKey = key;
+          await applyCellEdit(op, cell.x, cell.y);
+          return;
+        }
+
+        if (!isPanning) return;
+        const dpr = window.devicePixelRatio || 1;
+        const dx = (e.clientX - panStartX) * dpr;
+        const dy = (e.clientY - panStartY) * dpr;
+        panStartX = e.clientX;
+        panStartY = e.clientY;
+        panX += dx;
+        panY += dy;
+        renderGrid();
+      });
+
+      function endCanvasGesture() {
+        isPanning = false;
+        isDrawing = false;
+      }
+      els.canvas.addEventListener("pointerup", endCanvasGesture);
+      els.canvas.addEventListener("pointercancel", endCanvasGesture);
+
+      window.addEventListener("resize", () => renderGrid());
+
+      refreshState();
+      setInterval(() => {
+        if (!state || state.status !== "Running") refreshState();
+      }, 800);
+    </script>
+  </body>
+</html>
